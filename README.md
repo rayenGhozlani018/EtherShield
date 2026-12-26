@@ -82,6 +82,12 @@ chaque client vient retirer son bonus avec `withdrawBonus()` (schéma "pull").
 
 ---
 
+## Livrables
+
+- **EtherBank_Rapport.pdf** — rapport d'audit (4 failles : description, sévérité, impact, preuve, correctif, validation).
+- **EtherBank_Presentation.pdf** — présentation pour la soutenance.
+- **captures/** — captures d'écran des tests (la preuve de chaque attaque).
+
 ## Périmètre de sécurité
 
 Les contrats de `src/VulnerableBank.sol` et `src/Attackers.sol` servent
