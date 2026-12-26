@@ -7,17 +7,14 @@ import {SecureBank} from "../src/SecureBank.sol";
 import {IBank, ReentrancyAttacker, TxOriginAttacker, DosClient} from "../src/Attackers.sol";
 
 contract BankTest is Test {
-    address owner = makeAddr("owner"); // le gerant de la banque
-    address alice = makeAddr("alice"); // cliente honnete
-    address mallory = makeAddr("mallory"); // attaquante
+    address owner = makeAddr("owner");
+    address alice = makeAddr("alice");
+    address mallory = makeAddr("mallory");
 
     function _eth(uint256 wei_) internal pure returns (uint256) {
         return wei_ / 1 ether;
     }
 
-    // ========================================================
-    // FAILLE 1 — REENTRANCY
-    // ========================================================
     function test_Reentrancy_Avant() public {
         VulnerableBank bank = new VulnerableBank();
         vm.deal(alice, 10 ether);
@@ -56,9 +53,6 @@ contract BankTest is Test {
         assertEq(address(bank).balance, 10 ether, "l'argent d'Alice reste intact");
     }
 
-    // ========================================================
-    // FAILLE 2 — ACCESS CONTROL
-    // ========================================================
     function test_AccessControl_Avant() public {
         vm.prank(owner);
         VulnerableBank bank = new VulnerableBank();
@@ -68,8 +62,8 @@ contract BankTest is Test {
 
         console2.log("Owner avant (c'est le gerant):", bank.owner() == owner);
         vm.startPrank(mallory);
-        bank.setOwner(mallory); // n'importe qui devient owner
-        bank.collectAll(); // puis vide la banque
+        bank.setOwner(mallory);
+        bank.collectAll();
         vm.stopPrank();
 
         console2.log("Banque apres l'attaque (ETH):", _eth(address(bank).balance));
@@ -94,9 +88,6 @@ contract BankTest is Test {
         assertEq(address(bank).balance, 10 ether, "l'argent reste intact");
     }
 
-    // ========================================================
-    // FAILLE 3 — TX.ORIGIN
-    // ========================================================
     function test_TxOrigin_Avant() public {
         vm.prank(owner);
         VulnerableBank bank = new VulnerableBank();
@@ -108,7 +99,7 @@ contract BankTest is Test {
         TxOriginAttacker piege = new TxOriginAttacker(IBank(address(bank)));
 
         console2.log("Banque avant l'attaque (ETH):", _eth(address(bank).balance));
-        // le gerant est amene a cliquer : msg.sender ET tx.origin = owner
+
         vm.prank(owner, owner);
         piege.claimReward();
         console2.log("Banque apres l'attaque (ETH):", _eth(address(bank).balance));
@@ -136,9 +127,6 @@ contract BankTest is Test {
         assertEq(address(bank).balance, 10 ether, "l'argent reste intact");
     }
 
-    // ========================================================
-    // FAILLE 4 — DENIAL OF SERVICE
-    // ========================================================
     function test_Dos_Avant() public {
         vm.prank(owner);
         VulnerableBank bank = new VulnerableBank();
@@ -146,12 +134,10 @@ contract BankTest is Test {
         vm.prank(alice);
         bank.deposit{value: 10 ether}();
 
-        // le client malveillant rejoint la banque (il refuse l'ETH)
         DosClient mechant = new DosClient(IBank(address(bank)));
         vm.deal(address(mechant), 1 ether);
         mechant.joinBank{value: 1 ether}();
 
-        // le gerant veut distribuer un bonus : tout echoue a cause du mechant
         vm.deal(owner, 4 ether);
         vm.prank(owner);
         vm.expectRevert("Echec distribution");
@@ -172,12 +158,10 @@ contract BankTest is Test {
         vm.deal(address(mechant), 1 ether);
         mechant.joinBank{value: 1 ether}();
 
-        // la distribution note seulement : elle reussit malgre le mechant
         vm.deal(owner, 4 ether);
         vm.prank(owner);
         bank.distribute{value: 4 ether}();
 
-        // Alice vient retirer son bonus elle-meme
         vm.prank(alice);
         bank.withdrawBonus();
 

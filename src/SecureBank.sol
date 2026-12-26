@@ -3,11 +3,10 @@ pragma solidity ^0.8.24;
 
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 
-/// @title EtherBank — la MÊME banque, CORRIGÉE (les 4 failles sont fermées)
 contract SecureBank is ReentrancyGuard {
     address public owner;
     mapping(address => uint256) public balances;
-    mapping(address => uint256) public bonus; // bonus à retirer (schéma "pull")
+    mapping(address => uint256) public bonus;
     address[] public clients;
 
     constructor() {
@@ -24,8 +23,7 @@ contract SecureBank is ReentrancyGuard {
         balances[msg.sender] += msg.value;
     }
 
-    // CORRECTION 1 : solde à zéro AVANT l'envoi (Checks-Effects-Interactions)
-    //                + verrou nonReentrant.
+    // FAILLE 1 : Reentrancy
     function withdraw() external nonReentrant {
         uint256 amount = balances[msg.sender];
         require(amount > 0, "Solde nul");
@@ -34,7 +32,7 @@ contract SecureBank is ReentrancyGuard {
         require(ok, "Echec");
     }
 
-    // CORRECTION 2 : seul le gérant actuel peut transmettre le rôle.
+    // FAILLE 2 : Controle d'acces
     function setOwner(address newOwner) external onlyOwner {
         owner = newOwner;
     }
@@ -44,14 +42,13 @@ contract SecureBank is ReentrancyGuard {
         require(ok, "Echec");
     }
 
-    // CORRECTION 3 : on vérifie l'appelant direct (msg.sender), pas tx.origin.
+    // FAILLE 3 : tx.origin
     function payFrom(address payable to, uint256 amount) external onlyOwner {
         (bool ok,) = to.call{value: amount}("");
         require(ok, "Echec");
     }
 
-    // CORRECTION 4 : on NOTE ce qu'on doit (aucun envoi dans la boucle),
-    //                puis chaque client vient retirer son bonus lui-même.
+    // FAILLE 4 : Deni de service
     function distribute() external payable {
         require(clients.length > 0, "Aucun client");
         uint256 part = msg.value / clients.length;
